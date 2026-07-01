@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S11 · El juego de las tarjetas — IA en primarIA</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--dark:#0d2244;--mid:#1a3a6e;--blue:#2563c0;--gold:#f59e0b;
+--bg:#0f1a2e;--card:#162040;--text:#e8edf5;--muted:#94a3b8;
+--green:#22c55e;--red:#ef4444;--orange:#f97316;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text)}
+h1,h2,h3,h4{font-family:'Baloo 2',cursive}
+
+/* LAYOUT */
+.app{display:flex;flex-direction:column;height:100vh;max-height:100vh}
+.alert-bar{background:var(--red);color:#fff;text-align:center;font-size:.85rem;
+  font-weight:700;padding:6px 12px;flex-shrink:0;display:none;letter-spacing:.3px}
+.alert-bar.visible{display:block}
+.nav-tabs{display:flex;gap:2px;background:var(--dark);padding:4px 4px 0;
+  flex-shrink:0;flex-wrap:wrap;justify-content:center}
+.nav-tab{font-family:'Nunito',sans-serif;font-size:.72rem;font-weight:700;
+  padding:6px 10px;border:none;border-radius:8px 8px 0 0;cursor:pointer;
+  background:var(--mid);color:var(--muted);transition:.2s;white-space:nowrap}
+.nav-tab:hover{background:var(--blue);color:#fff}
+.nav-tab.active{background:var(--blue);color:#fff}
+.nav-tab.home-tab{background:var(--gold);color:var(--dark)}
+
+.main{flex:1;overflow-y:auto;overflow-x:hidden;padding:0}
+.screen{display:none;padding:20px 24px 90px;max-width:900px;margin:0 auto;
+  animation:fadeIn .3s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* FOOTER */
+.footer{position:fixed;bottom:0;left:0;right:0;background:var(--dark);
+  border-top:1px solid var(--mid);padding:6px 12px;text-align:center;
+  font-size:.65rem;color:var(--muted);z-index:100;line-height:1.4}
+.footer a{color:var(--gold);text-decoration:none}
+
+/* TYPOGRAPHY */
+.phase-title{font-size:1.6rem;color:var(--gold);margin:8px 0 4px;line-height:1.2}
+.phase-sub{font-size:.9rem;color:var(--muted);margin-bottom:16px}
+.section-title{font-size:1.1rem;color:var(--blue);margin:18px 0 8px;
+  font-family:'Baloo 2',cursive}
+p,.list-item{font-size:.92rem;line-height:1.6;margin-bottom:10px}
+
+/* CARDS & BOXES */
+.card{background:var(--card);border-radius:12px;padding:16px 18px;margin:12px 0;
+  border-left:4px solid var(--blue)}
+.card.gold{border-left-color:var(--gold);background:rgba(245,158,11,.08)}
+.card.green{border-left-color:var(--green)}
+.card.red{border-left-color:var(--red)}
+
+.vocab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:10px;margin:12px 0}
+.vocab-item{background:var(--card);border-radius:10px;padding:12px 14px;
+  border-left:3px solid var(--gold)}
+.vocab-term{font-family:'Baloo 2',cursive;color:var(--gold);font-size:.95rem}
+.vocab-def{font-size:.82rem;color:var(--muted);margin-top:2px}
+
+/* TIMER */
+.timer-bar{display:flex;align-items:center;gap:10px;background:var(--card);
+  border-radius:10px;padding:10px 16px;margin:12px 0}
+.timer-display{font-family:'Baloo 2',cursive;font-size:1.4rem;color:var(--gold);
+  min-width:65px;text-align:center}
+.timer-btn{font-family:'Nunito',sans-serif;font-weight:700;font-size:.78rem;
+  padding:6px 14px;border:none;border-radius:8px;cursor:pointer;transition:.2s}
+.btn-start{background:var(--green);color:#fff}
+.btn-pause{background:var(--orange);color:#fff}
+.btn-reset{background:var(--mid);color:var(--muted)}
+.timer-label{font-size:.8rem;color:var(--muted);flex:1}
+.timer-bar.warning .timer-display{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* BUTTONS */
+.btn{font-family:'Nunito',sans-serif;font-weight:700;padding:10px 20px;
+  border:none;border-radius:10px;cursor:pointer;font-size:.9rem;transition:.2s;
+  display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{background:#1d4ed8}
+.btn-gold{background:var(--gold);color:var(--dark)}
+.btn-gold:hover{background:#d97706}
+.btn-outline{background:transparent;border:2px solid var(--blue);color:var(--blue)}
+.btn-outline:hover{background:var(--blue);color:#fff}
+.btn-video{background:var(--red);color:#fff;text-decoration:none;
+  display:inline-flex;align-items:center;gap:8px;padding:12px 20px;
+  border-radius:10px;font-weight:700;font-size:.9rem;margin:8px 0}
+.btn-video:hover{background:#dc2626}
+
+/* REVEAL */
+.reveal-wrapper{margin:10px 0}
+.reveal-btn{font-family:'Nunito',sans-serif;font-weight:700;font-size:.82rem;
+  padding:8px 16px;border:2px dashed var(--gold);border-radius:10px;
+  background:transparent;color:var(--gold);cursor:pointer;transition:.2s;
+  display:flex;align-items:center;gap:6px}
+.reveal-btn:hover{background:rgba(245,158,11,.1)}
+.reveal-btn .arrow{transition:transform .2s;display:inline-block}
+.reveal-btn.open .arrow{transform:rotate(90deg)}
+.reveal-content{display:none;margin-top:8px;padding:12px 16px;
+  background:var(--card);border-radius:10px;border-left:3px solid var(--gold);
+  animation:fadeIn .3s ease}
+.reveal-content.open{display:block}
+
+/* TABLE */
+.game-table{width:100%;border-collapse:separate;border-spacing:0;
+  margin:12px 0;border-radius:10px;overflow:hidden;font-size:.82rem}
+.game-table th{background:var(--mid);color:var(--gold);padding:10px 8px;
+  text-align:left;font-family:'Baloo 2',cursive;font-weight:700}
+.game-table td{background:var(--card);padding:8px;border-bottom:1px solid var(--mid)}
+.game-table tr:last-child td{border-bottom:none}
+.game-table .z{color:var(--green)}
+.game-table .g{color:var(--orange)}
+
+/* PORTADA */
+.portada{text-align:center;padding-top:30px}
+.portada-emoji{font-size:3rem;margin-bottom:8px}
+.portada-project{font-size:.85rem;color:var(--gold);text-transform:uppercase;
+  letter-spacing:2px;margin-bottom:4px}
+.portada-session{font-size:.75rem;color:var(--muted);margin-bottom:4px}
+.portada h1{font-size:2rem;color:#fff;margin:8px 0}
+.portada h2{font-size:1.1rem;color:var(--muted);font-weight:400;margin-bottom:24px}
+.portada-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  max-width:500px;margin:0 auto 20px}
+.menu-item{background:var(--card);border-radius:12px;padding:14px;cursor:pointer;
+  transition:.2s;border:2px solid transparent;text-align:left}
+.menu-item:hover{border-color:var(--blue);transform:translateY(-2px)}
+.menu-item .mi-phase{font-family:'Baloo 2',cursive;color:var(--gold);font-size:.85rem}
+.menu-item .mi-title{font-size:.78rem;color:var(--text);margin-top:2px}
+.menu-item .mi-time{font-size:.7rem;color:var(--muted)}
+
+/* FILM BOX */
+.film-box{background:linear-gradient(135deg,var(--card),var(--mid));
+  border-radius:14px;padding:18px 20px;margin:16px 0;
+  border:2px solid var(--gold)}
+.film-title{font-family:'Baloo 2',cursive;color:var(--gold);font-size:1.1rem}
+.film-text{font-size:.85rem;color:var(--text);margin-top:6px;line-height:1.5}
+.film-question{font-size:.88rem;color:var(--gold);margin-top:10px;
+  font-style:italic;font-weight:600}
+
+/* ROLES TABLE */
+.roles-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:10px;margin:12px 0}
+.role-card{background:var(--card);border-radius:12px;padding:14px;text-align:center;
+  border-top:4px solid var(--blue)}
+.role-card.machine{border-top-color:var(--green)}
+.role-card.trainer{border-top-color:var(--gold)}
+.role-card.secretary{border-top-color:var(--orange)}
+.role-emoji{font-size:2rem;margin-bottom:4px}
+.role-name{font-family:'Baloo 2',cursive;font-size:1rem;color:var(--text)}
+.role-count{font-size:.75rem;color:var(--muted);margin-bottom:4px}
+.role-desc{font-size:.78rem;color:var(--muted);line-height:1.4}
+
+/* STEP LIST */
+.steps{counter-reset:step;margin:12px 0}
+.step{display:flex;gap:12px;margin:10px 0;align-items:flex-start}
+.step-num{background:var(--blue);color:#fff;min-width:30px;height:30px;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:'Baloo 2',cursive;font-size:.85rem;flex-shrink:0;margin-top:2px}
+.step-text{font-size:.88rem;line-height:1.5}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .portada-menu{grid-template-columns:1fr}
+  .nav-tab{font-size:.65rem;padding:5px 7px}
+  .phase-title{font-size:1.3rem}
+  .vocab-grid{grid-template-columns:1fr}
+  .roles-grid{grid-template-columns:1fr}
+  .screen{padding:14px 14px 90px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ALERT BAR -->
+<div class="alert-bar visible" id="alertBar">
+  🔴 REGLA DE INTEGRIDAD: La máquina NO puede ver la hoja-clave hasta la ronda de corrección.
+</div>
+
+<!-- NAV TABS -->
+<div class="nav-tabs" id="navTabs">
+  <button class="nav-tab home-tab active" onclick="showScreen('home')">🏠</button>
+  <button class="nav-tab" onclick="showScreen('fase0')">Fase 0</button>
+  <button class="nav-tab" onclick="showScreen('fase1')">Fase 1</button>
+  <button class="nav-tab" onclick="showScreen('fase2')">Fase 2</button>
+  <button class="nav-tab" onclick="showScreen('fase3')">Fase 3</button>
+  <button class="nav-tab" onclick="showScreen('fase4')">Fase 4</button>
+  <button class="nav-tab" onclick="showScreen('fase5')">Fase 5</button>
+  <button class="nav-tab" onclick="showScreen('fase6')">Fase 6</button>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+<!-- ========== PORTADA ========== -->
+<div class="screen active" id="home">
+<div class="portada">
+  <div class="portada-emoji">🤖🃏🧠🔍</div>
+  <div class="portada-project">IA en primarIA</div>
+  <div class="portada-session">CEIP San Fernando · Fuente del Rey · Dos Hermanas (Sevilla)</div>
+  <h1>Sesión 11</h1>
+  <h2>El juego de las tarjetas: ¿cómo aprende una máquina?</h2>
+  <p style="font-size:.85rem;color:var(--muted);margin-bottom:20px">
+    Trimestre 2 · Sesión unplugged · 50 minutos
+  </p>
+
+  <div class="portada-menu">
+    <div class="menu-item" onclick="showScreen('fase0')">
+      <div class="mi-phase">Fase 0</div>
+      <div class="mi-title">Repaso activador</div>
+      <div class="mi-time">⏱ 5 min</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('fase1')">
+      <div class="mi-phase">Fase 1</div>
+      <div class="mi-title">Detonante + Vocabulario</div>
+      <div class="mi-time">⏱ 7 min</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('fase2')">
+      <div class="mi-phase">Fase 2</div>
+      <div class="mi-title">Grupos, roles y reglas</div>
+      <div class="mi-time">⏱ 6 min</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('fase3')">
+      <div class="mi-phase">Fase 3</div>
+      <div class="mi-title">Ronda 1: Entrenamiento</div>
+      <div class="mi-time">⏱ 9 min</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('fase4')">
+      <div class="mi-phase">Fase 4</div>
+      <div class="mi-title">Ronda 2: Prueba</div>
+      <div class="mi-time">⏱ 9 min</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('fase5')">
+      <div class="mi-phase">Fase 5</div>
+      <div class="mi-title">Corrección y reflexión</div>
+      <div class="mi-time">⏱ 10 min</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('fase6')">
+      <div class="mi-phase">Fase 6</div>
+      <div class="mi-title">Cierre + Película</div>
+      <div class="mi-time">⏱ 4 min</div>
+    </div>
+  </div>
+</div>
+<div style="text-align:center;font-size:.6rem;color:var(--muted);padding:10px 0 20px;line-height:1.5">
+  © Luis Gómez Peñalver · CEIP San Fernando, Fuente del Rey, Dos Hermanas (Sevilla) · 2026<br>
+  Proyecto IA en primarIA · Este material se distribuye bajo licencia <strong>CC BY-NC-SA 4.0</strong>
+</div>
+</div>
+
+<!-- ========== FASE 0 — REPASO ACTIVADOR ========== -->
+<div class="screen" id="fase0">
+  <h2 class="phase-title">Fase 0 · Repaso activador</h2>
+  <p class="phase-sub">¿Qué descubrimos en el primer trimestre?</p>
+
+  <div class="timer-bar" id="timer0">
+    <span class="timer-display" id="timerDisplay0">5:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(0)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(0)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(0)">↺</button>
+    <span class="timer-label">5 minutos</span>
+  </div>
+
+  <p>Antes de empezar algo nuevo, recordemos lo que ya sabemos. En el Trimestre 1 trabajamos nueve sesiones. Vamos a repasar las ideas principales.</p>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> ¿Qué aprendimos en S1 a S3?
+    </button>
+    <div class="reveal-content">
+      <p>📝 <strong>S1:</strong> Anotamos todo lo que sabíamos sobre IA. Empezamos desde cero.</p>
+      <p>📮 <strong>S2:</strong> Jugamos al «Juego del cartero» y aprendimos qué es un <strong>algoritmo</strong>: una lista de instrucciones que se siguen paso a paso.</p>
+      <p>🤔 <strong>S3:</strong> Descubrimos que <strong>un programa sigue instrucciones fijas</strong>, pero la IA puede aprender de los datos y mejorar sola. No es lo mismo.</p>
+    </div>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> ¿Qué aprendimos en S4 a S6?
+    </button>
+    <div class="reveal-content">
+      <p>📊 <strong>S4:</strong> Aprendimos qué es un <strong>dato</strong>: un trozo de información que la máquina necesita para funcionar. Sin datos, la IA no puede hacer nada.</p>
+      <p>🎨 <strong>S5:</strong> Probamos <strong>Quick, Draw!</strong> y vimos que la IA puede reconocer dibujos, pero también se equivoca. ¿Por qué?</p>
+      <p>🔍 <strong>S6:</strong> Buscamos dónde hay IA en nuestra vida diaria: asistentes de voz, filtros de fotos, sugerencias de vídeo…</p>
+    </div>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> ¿Qué aprendimos en S7 a S9?
+    </button>
+    <div class="reveal-content">
+      <p>🕵️ <strong>S7:</strong> Usamos NotebookLM para analizar un texto. La IA puede leer documentos, pero hay que comprobar lo que dice.</p>
+      <p>💬 <strong>S8:</strong> Aprendimos a hacer buenas preguntas a la IA con Gemini. No todas las preguntas dan buenas respuestas: la forma de preguntar importa.</p>
+      <p>🧠 <strong>S9:</strong> Debatimos si la IA es «inteligente de verdad» o solo lo parece. Conclusión: depende de qué entendamos por inteligencia.</p>
+    </div>
+  </div>
+
+  <div class="card gold">
+    <p style="font-size:.82rem"><strong>📌 Nota para el docente:</strong> Usa las preguntas revelables para activar el recuerdo. No es necesario abrir las tres: elige según el nivel del grupo. El objetivo es que recuerden que la IA necesita datos y que puede equivocarse.</p>
+  </div>
+
+  <p style="margin-top:14px"><strong>Pregunta puente:</strong> Ya sabemos que la IA necesita datos y que se equivoca. Pero… <em>¿cómo aprende la IA a partir de esos datos?</em> Eso es lo que vamos a descubrir hoy.</p>
+</div>
+
+<!-- ========== FASE 1 — DETONANTE + VOCABULARIO ========== -->
+<div class="screen" id="fase1">
+  <h2 class="phase-title">Fase 1 · Detonante + Vocabulario</h2>
+  <p class="phase-sub">¿Cómo aprende una máquina?</p>
+
+  <div class="timer-bar" id="timer1">
+    <span class="timer-display" id="timerDisplay1">7:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(1)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(1)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(1)">↺</button>
+    <span class="timer-label">7 minutos</span>
+  </div>
+
+  <h3 class="section-title">🎬 Vídeo detonante</h3>
+  <p>Antes de jugar, vamos a ver un vídeo cortito que explica cómo las máquinas pueden aprender a partir de datos.</p>
+
+  <a class="btn-video" href="https://www.youtube.com/watch?v=RLQA5XUOWZU" target="_blank" rel="noopener">
+    ▶ Ver vídeo: «IA en corto — Aprendizaje automático»
+  </a>
+
+  <div class="card gold">
+    <p style="font-size:.82rem"><strong>📌 Nota para el docente:</strong> Previsualiza el vídeo antes de la sesión. Si no te convence o si prefieres no depender de conexión, salta directamente al vocabulario: el propio juego actúa como detonante. Lanza la pregunta: «¿Cómo aprende un bebé a distinguir un gato de un perro?» y conecta con «las máquinas hacen algo parecido».</p>
+  </div>
+
+  <h3 class="section-title">📖 Vocabulario nuevo</h3>
+  <p>Hoy vamos a usar seis palabras nuevas. Las vamos a necesitar para entender el juego.</p>
+
+  <div class="vocab-grid">
+    <div class="vocab-item">
+      <div class="vocab-term">Datos de entrenamiento</div>
+      <div class="vocab-def">Los ejemplos con respuesta que estudia la máquina para aprender.</div>
+    </div>
+    <div class="vocab-item">
+      <div class="vocab-term">Etiqueta</div>
+      <div class="vocab-def">El nombre que lleva cada ejemplo: nos dice a qué grupo pertenece.</div>
+    </div>
+    <div class="vocab-item">
+      <div class="vocab-term">Modelo</div>
+      <div class="vocab-def">La regla que la máquina se inventa en su cabeza después de estudiar los ejemplos.</div>
+    </div>
+    <div class="vocab-item">
+      <div class="vocab-term">Predicción</div>
+      <div class="vocab-def">Lo que dice la máquina cuando ve algo nuevo: «Creo que es…»</div>
+    </div>
+    <div class="vocab-item">
+      <div class="vocab-term">Datos de prueba</div>
+      <div class="vocab-def">Ejemplos nuevos, sin respuesta, que sirven para comprobar si la regla funciona.</div>
+    </div>
+    <div class="vocab-item">
+      <div class="vocab-term">Error</div>
+      <div class="vocab-def">Cuando la predicción no coincide con la respuesta real. No es malo: es información.</div>
+    </div>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> 💡 ¿Cómo se lo explico con un ejemplo cotidiano?
+    </button>
+    <div class="reveal-content">
+      <p>Imaginad que nunca habéis visto un gato ni un perro. Alguien os enseña 20 fotos: «Esto es un gato… Esto es un perro… Gato… Perro…» (<strong>datos de entrenamiento</strong> con <strong>etiqueta</strong>). Después de ver las fotos, vuestro cerebro forma una idea de qué diferencia a unos de otros (<strong>modelo</strong>). Entonces os enseñan una foto nueva sin deciros qué es, y vosotros decís: «Creo que es un gato» (<strong>predicción</strong>). Si os equivocáis, eso es un <strong>error</strong>, y os ayuda a mejorar vuestra regla.</p>
+      <p>Pues eso es exactamente lo que vamos a hacer hoy. Pero en vez de gatos y perros, vamos a usar criaturas inventadas: los <strong>GARABÍN</strong> y los <strong>ZUMBÓN</strong>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ========== FASE 2 — GRUPOS, ROLES Y REGLAS ========== -->
+<div class="screen" id="fase2">
+  <h2 class="phase-title">Fase 2 · Grupos, roles y reglas</h2>
+  <p class="phase-sub">Preparamos el juego</p>
+
+  <div class="timer-bar" id="timer2">
+    <span class="timer-display" id="timerDisplay2">6:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(2)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(2)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(2)">↺</button>
+    <span class="timer-label">6 minutos</span>
+  </div>
+
+  <h3 class="section-title">🌍 La historia</h3>
+  <div class="card">
+    <p>En el planeta <strong>Binitrón</strong> hay dos especies de criaturas: los <strong style="color:var(--orange)">GARABÍN</strong> y los <strong style="color:var(--green)">ZUMBÓN</strong>. Se parecen mucho entre sí, pero hay <em>algo</em> que los distingue. Nadie os va a decir qué es ese algo. <strong>Vuestro trabajo es descubrirlo.</strong></p>
+    <p>Uno de vosotros va a hacer de <strong>máquina</strong>. La máquina no sabe nada al principio. Los demás sois los <strong>entrenadores</strong>: le vais a enseñar ejemplos para que aprenda.</p>
+  </div>
+
+  <h3 class="section-title">👥 Los roles</h3>
+  <div class="roles-grid">
+    <div class="role-card machine">
+      <div class="role-emoji">🤖</div>
+      <div class="role-name">La Máquina</div>
+      <div class="role-count">1 persona</div>
+      <div class="role-desc">Estudia las cartas de entrenamiento, busca el patrón, predice en las de prueba y explica su razonamiento al final.</div>
+    </div>
+    <div class="role-card trainer">
+      <div class="role-emoji">🧑‍🏫</div>
+      <div class="role-name">Entrenadores/as</div>
+      <div class="role-count">2-3 personas</div>
+      <div class="role-desc">Enseñan las cartas de entrenamiento una a una diciendo la etiqueta. Vigilan que la máquina no vea la hoja-clave.</div>
+    </div>
+    <div class="role-card secretary">
+      <div class="role-emoji">📋</div>
+      <div class="role-name">Secretario/a</div>
+      <div class="role-count">1 persona</div>
+      <div class="role-desc">Guarda la hoja-clave. Anota las predicciones de la máquina en la ficha. Dirige la corrección.</div>
+    </div>
+  </div>
+
+  <h3 class="section-title">📦 ¿Qué hay en la mesa?</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text"><strong>16 cartas de entrenamiento</strong> — Cada una tiene el dibujo de una criatura y su nombre: GARABÍN o ZUMBÓN. Son los ejemplos con respuesta.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text"><strong>8 cartas de prueba</strong> — Tienen el dibujo de una criatura pero en vez de nombre pone <strong>«?»</strong>. Nadie sabe de qué especie son.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text"><strong>Una hoja-clave doblada</strong> — Contiene la solución de las 8 cartas de prueba. La guarda el/la secretario/a y <strong>no se abre hasta la corrección</strong>.</div>
+    </div>
+  </div>
+
+  <h3 class="section-title">🗺️ Colocación en la mesa</h3>
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> Ver esquema de colocación
+    </button>
+    <div class="reveal-content">
+      <div class="card" style="font-size:.85rem;text-align:center;font-family:monospace;line-height:1.8;letter-spacing:1px">
+        <p>┌─────────────────────────────────────────┐</p>
+        <p>│&nbsp;&nbsp;&nbsp;<strong style="color:var(--orange)">GARABÍN</strong>&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;<strong style="color:var(--green)">ZUMBÓN</strong>&nbsp;&nbsp;&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;(zona izq.)&nbsp;&nbsp;│&nbsp;&nbsp;(zona der.)&nbsp;&nbsp;│</p>
+        <p>├─────────────────────────────────────────┤</p>
+        <p>│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;🃏🃏🃏🃏🃏🃏🃏🃏&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;🃏🃏🃏🃏🃏🃏🃏🃏&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;🂠🂠🂠&nbsp;│</p>
+        <p>│&nbsp;&nbsp;16 cartas entrenamiento&nbsp;&nbsp;&nbsp;&nbsp;8 prueba&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;(boca arriba, barajadas)&nbsp;&nbsp;(boca abajo)│</p>
+        <p>│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📋 Secretario/a&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(hoja-clave +&nbsp;&nbsp;│</p>
+        <p>│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ficha)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│</p>
+        <p>└─────────────────────────────────────────┘</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card gold">
+    <p style="font-size:.82rem"><strong>📌 Nota para el docente:</strong> Reparte las barajas ya preparadas (cartas de entrenamiento barajadas + montón de prueba separado + hoja-clave doblada) y las fichas. Tiempo estimado de reparto: 2-3 minutos del total de esta fase.</p>
+  </div>
+</div>
+
+<!-- ========== FASE 3 — ENTRENAMIENTO ========== -->
+<div class="screen" id="fase3">
+  <h2 class="phase-title">Fase 3 · Ronda 1: Entrenamiento</h2>
+  <p class="phase-sub">La máquina estudia los ejemplos</p>
+
+  <div class="timer-bar" id="timer3">
+    <span class="timer-display" id="timerDisplay3">9:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(3)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(3)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(3)">↺</button>
+    <span class="timer-label">9 minutos</span>
+  </div>
+
+  <div class="card" style="border-left-color:var(--green);font-size:.92rem">
+    <p><strong>🤖 Instrucciones para la máquina:</strong></p>
+    <p style="margin-top:6px">Los/as entrenadores/as te van a enseñar las 16 cartas una a una, diciéndote el nombre de la criatura. <strong>Tu trabajo es fijarte bien en todo</strong> y descubrir qué diferencia a los GARABÍN de los ZUMBÓN.</p>
+  </div>
+
+  <h3 class="section-title">📋 Pasos del entrenamiento</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">Las 16 cartas de entrenamiento están <strong>boca arriba</strong> en la mesa, todas visibles a la vez.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">Los/as entrenadores/as cogen las cartas una a una y dicen en voz alta: <em>«Esta es ZUMBÓN»</em> o <em>«Esta es GARABÍN»</em>.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">La máquina mira cada carta con atención. Puede pedir que le repitan una, que le dejen comparar dos o que las ordenen de otra manera.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text">La máquina puede tomar notas, pero <strong>no puede preguntar cuál es la regla</strong>. Tiene que deducirla sola.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-text">Cuando la máquina crea que ya sabe en qué se diferencian, dice: <strong>«Estoy lista»</strong>.</div>
+    </div>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> 💡 Pista para los entrenadores/as
+    </button>
+    <div class="reveal-content">
+      <p>No le digáis a la máquina en qué se fija. Enseñadle las cartas <strong>sin orden especial</strong> (barajadas). Si la máquina os pide verlas agrupadas por especie, dejadla: eso es justo lo que haría un científico con sus datos.</p>
+    </div>
+  </div>
+
+  <div class="card gold">
+    <p style="font-size:.82rem"><strong>📌 Nota para el docente:</strong> Circula entre los grupos. Si ves que un grupo termina muy rápido (en 2-3 min), pregúntale a la máquina: «¿Estás segura? ¿En qué te has fijado?». Si un grupo se atasca pasados los 7 minutos, da una pista suave: «Hay cuatro cosas que cambian entre las cartas. ¿Cuáles son?». No reveles la regla.</p>
+  </div>
+</div>
+
+<!-- ========== FASE 4 — PRUEBA ========== -->
+<div class="screen" id="fase4">
+  <h2 class="phase-title">Fase 4 · Ronda 2: Prueba</h2>
+  <p class="phase-sub">La máquina predice</p>
+
+  <div class="timer-bar" id="timer4">
+    <span class="timer-display" id="timerDisplay4">9:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(4)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(4)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(4)">↺</button>
+    <span class="timer-label">9 minutos</span>
+  </div>
+
+  <div class="card red" style="font-size:.92rem">
+    <p>🔴 <strong>RECUERDA:</strong> Nadie mira la hoja-clave. Nadie dice si la predicción es correcta o no. Eso se hace en la siguiente ronda.</p>
+  </div>
+
+  <h3 class="section-title">📋 Pasos de la prueba</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">El/la secretario/a coge el montón de 8 cartas de prueba (boca abajo) y <strong>levanta la primera</strong>.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">La máquina mira el dibujo y dice su predicción en voz alta: <em>«Creo que es ZUMBÓN»</em> o <em>«Creo que es GARABÍN»</em>.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">El/la secretario/a <strong>anota la predicción</strong> en la ficha pero <strong>NO dice si es correcta</strong>.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text">Se coloca la carta en la zona de la mesa marcada ZUMBÓN o GARABÍN, según lo que haya dicho la máquina.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-text">Se repite con las <strong>7 cartas restantes</strong>.</div>
+    </div>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> ¿Qué pasa si la máquina duda?
+    </button>
+    <div class="reveal-content">
+      <p>¡Pues que dude! Eso es lo que pasa de verdad cuando una máquina no tiene datos suficientes o se ha fijado en un rasgo que no funciona bien. Que diga lo que crea, aunque no esté segura. El error es información, no un fallo.</p>
+    </div>
+  </div>
+
+  <div class="card gold">
+    <p style="font-size:.82rem"><strong>📌 Nota para el docente:</strong> Este es el momento más tenso del juego. Asegúrate de que el/la secretario/a anota y de que nadie abre la hoja-clave. Si ves que un grupo rompe la regla, para el juego en ese grupo y convierte la situación en reflexión: «¿Qué pasaría si una máquina pudiera ver las respuestas antes de contestar?».</p>
+  </div>
+</div>
+
+<!-- ========== FASE 5 — CORRECCIÓN Y REFLEXIÓN ========== -->
+<div class="screen" id="fase5">
+  <h2 class="phase-title">Fase 5 · Corrección y reflexión</h2>
+  <p class="phase-sub">Abrimos la hoja-clave</p>
+
+  <div class="timer-bar" id="timer5">
+    <span class="timer-display" id="timerDisplay5">10:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(5)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(5)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(5)">↺</button>
+    <span class="timer-label">10 minutos</span>
+  </div>
+
+  <h3 class="section-title">✅ Ronda 3: Corrección</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">El/la secretario/a <strong>abre la hoja-clave</strong>.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">Se comprueban las 8 cartas una a una: si la carta está en el lado correcto, se queda. Si no, se pasa al otro lado.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">Se cuentan los <strong>aciertos y los errores</strong>. El/la secretario/a los anota en la ficha.</div>
+    </div>
+  </div>
+
+  <h3 class="section-title">💬 Ronda 4: La máquina explica</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text">La máquina cuenta al grupo: <strong>«Me fijé en…»</strong> y explica qué rasgo usó para decidir.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-text">El grupo debate: ¿funcionó esa regla? Si hubo errores, ¿por qué? ¿Había otro rasgo que funcionara mejor?</div>
+    </div>
+  </div>
+
+  <h3 class="section-title">✏️ Reflexión individual</h3>
+  <p>Cada alumno/a escribe en su ficha:</p>
+  <div class="card">
+    <p><strong>1.</strong> ¿En qué rasgo te fijaste (o se fijó la máquina de tu grupo) para decidir? ¿Por qué?</p>
+    <p><strong>2.</strong> Si hubo errores, ¿a qué crees que se debieron?</p>
+    <p><strong>3.</strong> ¿En qué se parece lo que has hecho hoy a lo que hace una máquina cuando aprende?</p>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> 🔓 Revelar la regla (solo cuando TODOS los grupos hayan terminado)
+    </button>
+    <div class="reveal-content">
+      <div class="card green" style="font-size:1rem;text-align:center;padding:20px">
+        <p style="font-size:1.2rem;font-family:'Baloo 2',cursive;color:var(--green)">LA REGLA ERA:</p>
+        <p style="font-size:1.1rem;margin-top:8px"><strong>Con antenas → ZUMBÓN</strong></p>
+        <p style="font-size:1.1rem"><strong>Sin antenas → GARABÍN</strong></p>
+        <p style="margin-top:12px;font-size:.88rem;color:var(--muted)">El color, la forma del cuerpo y las manchas cambiaban de una carta a otra, pero estaban repartidos por igual en las dos especies. Eran <strong>ruido</strong>: información que distrae pero que no sirve para clasificar.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="reveal-wrapper">
+    <button class="reveal-btn" onclick="toggleReveal(this)">
+      <span class="arrow">▶</span> 🧠 Preguntas para la puesta en común
+    </button>
+    <div class="reveal-content">
+      <p><strong>¿Alguien se fijó en el color?</strong> → ¿Funcionó? ¿Por qué no? (Porque había colores repartidos igual en las dos especies.)</p>
+      <p><strong>¿Alguien se fijó en las manchas?</strong> → ¿Funcionó? (Igual: las manchas eran ruido.)</p>
+      <p><strong>¿La máquina de algún grupo acertó las 8?</strong> → ¿En qué se fijó? (Probablemente en las antenas.)</p>
+      <p><strong>¿La máquina de algún grupo falló varias?</strong> → Eso no es malo. Es exactamente lo que pasa cuando un modelo de IA se entrena con pocos datos o se fija en un rasgo equivocado. Se llama <strong>sobreajuste</strong> o <strong>sesgo</strong>.</p>
+    </div>
+  </div>
+
+  <div class="card gold">
+    <p style="font-size:.82rem"><strong>📌 Nota para el docente:</strong> El momento más pedagógico es cuando un grupo ha fallado. No lo trates como un fracaso: destácalo como la mejor lección del día. «Tu máquina aprendió una regla que no era la correcta. Eso es exactamente lo que pasa con la IA de verdad.»</p>
+  </div>
+</div>
+
+<!-- ========== FASE 6 — CIERRE + PELÍCULA ========== -->
+<div class="screen" id="fase6">
+  <h2 class="phase-title">Fase 6 · Cierre</h2>
+  <p class="phase-sub">¿Qué hemos aprendido hoy?</p>
+
+  <div class="timer-bar" id="timer6">
+    <span class="timer-display" id="timerDisplay6">4:00</span>
+    <button class="timer-btn btn-start" onclick="startTimer(6)">▶ Iniciar</button>
+    <button class="timer-btn btn-pause" onclick="pauseTimer(6)">⏸</button>
+    <button class="timer-btn btn-reset" onclick="resetTimer(6)">↺</button>
+    <span class="timer-label">4 minutos</span>
+  </div>
+
+  <h3 class="section-title">🔑 Ideas principales de hoy</h3>
+  <div class="card">
+    <p>📌 Las máquinas aprenden a partir de <strong>ejemplos etiquetados</strong> (datos de entrenamiento).</p>
+    <p>📌 La máquina no recibe la regla: la <strong>deduce sola</strong> a partir de los datos.</p>
+    <p>📌 Si los datos tienen ruido o la máquina se fija en algo equivocado, <strong>comete errores</strong>.</p>
+    <p>📌 El error no es un fallo: es <strong>información</strong> que ayuda a mejorar.</p>
+  </div>
+
+  <h3 class="section-title">🔮 Puente a la siguiente sesión</h3>
+  <div class="card" style="border-left-color:var(--gold)">
+    <p>Hoy habéis sido vosotros los que hacíais de máquina: mirabais cartas y descubríais un patrón. En la <strong>próxima sesión (S12)</strong>, vais a hacer lo mismo… pero con una máquina de verdad. Vais a usar <strong>Teachable Machine</strong> para entrenar un modelo que reconozca imágenes. Le enseñaréis fotos, le pondréis etiquetas y veréis si aprende a distinguir lo que le enseñáis.</p>
+    <p style="margin-top:6px">La pregunta será la misma: <strong>¿en qué se fija la máquina? ¿Y si se equivoca?</strong></p>
+  </div>
+
+  <h3 class="section-title">🎬 Película recomendada</h3>
+  <div class="film-box">
+    <div class="film-title">🐉 Cómo entrenar a tu dragón</div>
+    <div class="film-text">
+      Hipo, un joven vikingo, no vence a su dragón dándole órdenes ni siguiendo el manual de su aldea. Lo consigue observándolo, probando cosas, equivocándose y aprendiendo de cada intento hasta descubrir qué funciona con él. No le dan una regla escrita: aprende a base de ejemplos y errores, igual que la «máquina» de vuestro grupo hoy.
+    </div>
+    <div class="film-question">
+      💬 Pregunta para pensar: Hipo no recibió una regla escrita: aprendió a base de ejemplos y errores, igual que la máquina hoy. ¿En qué se pareció lo que hiciste al entrenar a Desdentao? ¿Y en qué se diferencia una máquina de Hipo?
+    </div>
+  </div>
+
+  <h3 class="section-title">🎲 ¿Quieres seguir jugando?</h3>
+  <div class="card" style="border-left-color:var(--muted)">
+    <p style="font-size:.85rem">Existe un juego de mesa llamado <strong>Zendo</strong> (Looney Labs) que funciona exactamente así: un maestro inventa una regla, los estudiantes construyen figuras con piezas de colores y descubren el patrón. También puedes jugar a <strong>Eleusis Express</strong> con una baraja de cartas normal: alguien inventa una regla secreta y los demás intentan descubrirla jugando cartas.</p>
+  </div>
+
+  <div style="text-align:center;margin-top:20px;font-size:.6rem;color:var(--muted);line-height:1.5">
+    © Luis Gómez Peñalver · CEIP San Fernando, Fuente del Rey, Dos Hermanas (Sevilla) · 2026<br>
+    Proyecto IA en primarIA · Este material se distribuye bajo licencia <strong>CC BY-NC-SA 4.0</strong>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- FOOTER -->
+<div class="footer">
+  © Luis Gómez Peñalver · IA en primarIA · CEIP San Fernando · CC BY-NC-SA 4.0
+</div>
+
+</div><!-- /app -->
+
+<script>
+// ===== SCREEN NAVIGATION =====
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  const tabs=document.querySelectorAll('.nav-tab');
+  const map={home:0,fase0:1,fase1:2,fase2:3,fase3:4,fase4:5,fase5:6,fase6:7};
+  if(map[id]!==undefined)tabs[map[id]].classList.add('active');
+  document.querySelector('.main').scrollTop=0;
+  // Alert bar visibility
+  const alertPhases=['fase3','fase4'];
+  const bar=document.getElementById('alertBar');
+  if(alertPhases.includes(id)){bar.classList.add('visible')}
+  else{bar.classList.remove('visible')}
+}
+
+// ===== REVEAL TOGGLE =====
+function toggleReveal(btn){
+  const content=btn.nextElementSibling;
+  btn.classList.toggle('open');
+  content.classList.toggle('open');
+}
+
+// ===== TIMERS =====
+const timerData=[
+  {total:300,remaining:300,running:false,interval:null},  // 0: 5min
+  {total:420,remaining:420,running:false,interval:null},  // 1: 7min
+  {total:360,remaining:360,running:false,interval:null},  // 2: 6min
+  {total:540,remaining:540,running:false,interval:null},  // 3: 9min
+  {total:540,remaining:540,running:false,interval:null},  // 4: 9min
+  {total:600,remaining:600,running:false,interval:null},  // 5: 10min
+  {total:240,remaining:240,running:false,interval:null},  // 6: 4min
+];
+
+function formatTime(s){
+  const m=Math.floor(s/60);
+  const sec=s%60;
+  return m+':'+(sec<10?'0':'')+sec;
+}
+
+function updateTimerDisplay(i){
+  const d=document.getElementById('timerDisplay'+i);
+  const bar=document.getElementById('timer'+i);
+  d.textContent=formatTime(timerData[i].remaining);
+  if(timerData[i].remaining<=60&&timerData[i].remaining>0){
+    bar.classList.add('warning');
+  }else{
+    bar.classList.remove('warning');
+  }
+  if(timerData[i].remaining<=0){
+    d.textContent='0:00';
+    bar.classList.add('warning');
+  }
+}
+
+function startTimer(i){
+  if(timerData[i].running)return;
+  timerData[i].running=true;
+  timerData[i].interval=setInterval(()=>{
+    timerData[i].remaining--;
+    updateTimerDisplay(i);
+    if(timerData[i].remaining<=0){
+      clearInterval(timerData[i].interval);
+      timerData[i].running=false;
+    }
+  },1000);
+}
+
+function pauseTimer(i){
+  clearInterval(timerData[i].interval);
+  timerData[i].running=false;
+}
+
+function resetTimer(i){
+  clearInterval(timerData[i].interval);
+  timerData[i].running=false;
+  timerData[i].remaining=timerData[i].total;
+  updateTimerDisplay(i);
+  document.getElementById('timer'+i).classList.remove('warning');
+}
+
+// Init displays
+for(let i=0;i<timerData.length;i++){updateTimerDisplay(i)}
+</script>
+</body>
+</html>
